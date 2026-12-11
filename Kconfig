@@ -342,6 +342,12 @@ config FSBL_KEYS_DIR
 	  Directory containing signing and encryption keys for FSBL FIP signing.
 	  Default is fsbl/plat/keys. Key filenames are fixed.
 
+config RAMDISK_KEYS_DIR
+	string "Ramdisk FIT keys directory"
+	default "ramdisk/keys"
+	help
+	  Default is ramdisk/keys.
+
 choice
   prompt "Select Encryption Key of ATF"
   config ATF_KEY_SEL_default
@@ -635,6 +641,13 @@ config ROOTFS_RW
 	default n
 	help
 	  Enable rootfs with rw.
+
+config ROOTFS_HASH_CHECK
+	bool "Enable rootfs SHA-256 verification in initramfs"
+	default n
+	depends on ROOTFS_OVERLAYFS
+	help
+	  Verify SquashFS rootfs SHA-256 checksum inside initramfs before mounting.
 
 endmenu
 

@@ -1,0 +1,4 @@
+<physical_partition type="sd">
+    <partition label="fip" size_in_kb="2560" file="fip_signed.bin"/>
+    <partition label="ROOTFS" size_in_kb="71680" file="rootfs.sd" />
+</physical_partition>

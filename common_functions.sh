@@ -128,6 +128,19 @@ function pack_rootfs
 
   cd "$BUILD_PATH" || return
   make rootfs || return "$?"
+
+  if grep -q "^CONFIG_ROOTFS_HASH_CHECK=y$" "$BUILD_PATH/.config"; then
+    local R_FILE="${OUTPUT_DIR}/rawimages/rootfs.${STORAGE_TYPE}"
+    local R_BYTES=$(stat -c%s "$R_FILE")
+    local R_HASH=$(sha256sum "$R_FILE" | awk '{print $1}')
+    sed -e "s/__ROOTFS_BYTES__/${R_BYTES}/g" -e "s/__ROOTFS_SHA256__/${R_HASH}/g" \
+        "${CUST_FOLDER_PATH}/init.sh.overlayfssh.in" > "${CUST_FOLDER_PATH}/init.sh.overlayfssh"
+    chmod 755 "${CUST_FOLDER_PATH}/init.sh.overlayfssh"
+    print_notice "Embedded rootfs SHA256 (${R_HASH}) into initramfs and repacking boot"
+    pack_boot || return "$?"
+  else
+    rm -f "${CUST_FOLDER_PATH}/init.sh.overlayfssh"
+  fi
 )}
 
 function pack_data
@@ -262,6 +275,7 @@ fi
 function pack_burn_image
 {(
   pushd "$OUTPUT_DIR"
+  [ -f "${FSBL_PATH}/build/${PROJECT_FULLNAME}/fip_signed.bin" ] && cp -f "${FSBL_PATH}/build/${PROJECT_FULLNAME}/fip_signed.bin" "$OUTPUT_DIR/fip_signed.bin"
   [ -d tmp ] && rm -rf tmp
   [ -d br-rootfs ] && rm -rf br-rootfs
 #  mkdir br-rootfs

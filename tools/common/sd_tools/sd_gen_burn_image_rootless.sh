@@ -23,7 +23,11 @@ mkdir -pv ${output_dir}/tmp/
 mkdir -pv ${output_dir}/root/
 mkdir -pv ${output_dir}/input/
 mkdir -pv ${output_dir}/input/rawimages/
-cp -fv ${output_dir}/fip.bin ${output_dir}/input/
+if grep -q "^CONFIG_FSBL_SECURE_BOOT_SUPPORT=y$" "${THISDIR}/../../../.config" 2>/dev/null; then
+        cp -fv ${output_dir}/fip_signed.bin ${output_dir}/input/fip.bin
+else
+        cp -fv ${output_dir}/fip.bin ${output_dir}/input/
+fi
 cp -fv ${output_dir}/rawimages/boot.sd ${output_dir}/input/rawimages/
 rm -f ${output_dir}/rootfs.sd
 mv ${output_dir}/rawimages/rootfs.sd ${output_dir}/input/
@@ -31,6 +35,8 @@ rm -f ${output_dir}/usb_dl/rootfs.sd
 touch ${output_dir}/input/usb.dev
 touch ${output_dir}/input/usb.ncm
 touch ${output_dir}/input/usb.rndis
+printf "192.168.46" > ${output_dir}/input/rndis.ipv4_prefix
+printf "192.168.47" > ${output_dir}/input/ncm.ipv4_prefix
 touch ${output_dir}/input/wifi.sta
 touch ${output_dir}/input/gt9xx
 touch ${output_dir}/input/fb

@@ -510,6 +510,26 @@ fdt_tmpl = """
 """
 
 
+fdt_sign_tmpl = """
+        fdt-{chip}_{board} {{
+            description = "cvitek device tree - {chip}_{board}";
+            data = /incbin/("./{chip}_{board}.dtb");
+            type = "flat_dt";
+            arch = "arm64";
+            compression = "none";
+            hash-1 {{
+                algo = "{hash_algo}";
+            }};
+            signature {{
+                algo = "sha256,rsa2048";
+                key-name-hint = "test_reeos";
+                required = "image";
+                sign-images = "fdt-{chip}_{board}";
+            }};
+        }};
+"""
+
+
 config_tmpl = """
         config-{chip}_{board} {{
             description = "boot cvitek system with board {chip}_{board}";
@@ -554,8 +574,19 @@ def gen_single_board_its(chip, board, skip_ramdisk=False):
 
     with open(its_path, "r") as fp:
         FileString = fp.read()
-        replaceTmp = insertAfter(FileString, "/*FDT*/", fdt_list)
-        replaceDone = insertAfter(replaceTmp, "/*CFG*/", config_list)
+
+    active_fdt_tmpl = fdt_sign_tmpl if "test_reeos" in FileString else fdt_tmpl
+    cfg_tmpl = config_noramdisk_tmpl if skip_ramdisk else config_tmpl
+    its_str["fdt"] = active_fdt_tmpl.format(
+        chip=chip, board=board, hash_algo=get_hash_algo(board)
+    )
+    its_str["config"] = cfg_tmpl.format(chip=chip, board=board)
+
+    config_list = config_list_tmpl.format(**its_str)
+    fdt_list = fdt_list_tmpl.format(**its_str)
+
+    replaceTmp = insertAfter(FileString, "/*FDT*/", fdt_list)
+    replaceDone = insertAfter(replaceTmp, "/*CFG*/", config_list)
 
     with open(its_path, "w") as fp:
         fp.write(replaceDone)

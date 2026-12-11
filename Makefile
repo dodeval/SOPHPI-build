@@ -191,6 +191,18 @@ else
 endif
 endif
 
+ifeq ($(CONFIG_KERNEL_SECURE_BOOT),y)
+u-boot-build: ${RAMDISK_PATH}/build/${PROJECT_FULLNAME}/workspace/multi.its
+${RAMDISK_PATH}/build/${PROJECT_FULLNAME}/workspace/multi.its:
+	${Q}mkdir -p "${RAMDISK_PATH}/build/${PROJECT_FULLNAME}/workspace" "${BUILD_PATH}/output"
+	${Q}touch "${RAMDISK_PATH}/build/${PROJECT_FULLNAME}/workspace/Image.gz" \
+		"${RAMDISK_PATH}/build/${PROJECT_FULLNAME}/workspace/rootfs.cpio.gz" \
+		"${RAMDISK_PATH}/build/${PROJECT_FULLNAME}/workspace/${PROJECT_FULLNAME}.dtb"
+	${Q}cp -f "${RAMDISK_PATH}/configs/${CHIP_ARCH_L}/multi_sign.its" "${BUILD_PATH}/output/multi.its.tmp"
+	${Q}python3 "${BUILD_PATH}/scripts/boards_scan.py" --gen_single_board_its --chip_name "${CHIP}" --board_name "${BOARD}"
+	${Q}mv "${BUILD_PATH}/output/multi.its.tmp" "$@"
+endif
+
 u-boot-build: memory-map
 u-boot-build: u-boot-dts
 u-boot-build: ${UBOOT_PATH}/${UBOOT_OUTPUT_FOLDER} ${UBOOT_CVIPART_DEP} ${UBOOT_OUTPUT_CONFIG_PATH}
@@ -201,7 +213,7 @@ u-boot-build: ${UBOOT_PATH}/${UBOOT_OUTPUT_FOLDER} ${UBOOT_CVIPART_DEP} ${UBOOT_
 	${Q}rm -f ${UBOOT_CVITEK_PATH}
 	${Q}ln -s ${BUILD_PATH}/boards/${CHIP_ARCH_L}/${PROJECT_FULLNAME}/u-boot/cvitek.h ${UBOOT_CVITEK_PATH}
 	${Q}$(MAKE) -j${NPROC} -C ${UBOOT_PATH} olddefconfig
-	${Q}$(MAKE) -j${NPROC} -C ${UBOOT_PATH} all
+	${Q}$(MAKE) -j${NPROC} -C ${UBOOT_PATH} RAMDISK_OUTPUT_FOLDER=build/${PROJECT_FULLNAME}/workspace all
 	${Q}cat ${UBOOT_PATH}/${UBOOT_OUTPUT_FOLDER}/u-boot.bin > ${UBOOT_PATH}/${UBOOT_OUTPUT_FOLDER}/u-boot-raw.bin
 ifeq (${CONFIG_UBOOT_SPL_CUSTOM},y)
 	${Q}cat ${UBOOT_PATH}/${UBOOT_OUTPUT_FOLDER}/spl/u-boot-spl.bin > ${UBOOT_PATH}/${UBOOT_OUTPUT_FOLDER}/spl/u-boot-spl-raw.bin
@@ -417,6 +429,9 @@ else
 BOOT_IMAGE_ARG += --gen-board-its ${CHIP_ARCH}
 endif
 
+RAMDISK_KEYS_DIR_NQ := $(patsubst "%",%,$(CONFIG_RAMDISK_KEYS_DIR))
+export RAMDISK_KEYS_DIR_ABS := $(if $(RAMDISK_KEYS_DIR_NQ),$(if $(filter /%,$(RAMDISK_KEYS_DIR_NQ)),$(RAMDISK_KEYS_DIR_NQ),$(BUILD_PATH)/$(RAMDISK_KEYS_DIR_NQ)),$(RAMDISK_PATH)/keys)
+
 boot: export KERNEL_COMPRESS=$(patsubst "%",%,$(CONFIG_KERNEL_COMPRESS))
 boot: kernel-dts
 	$(call print_target)
@@ -451,7 +466,7 @@ ifeq ($(CONFIG_KERNEL_ENTRY_HACK),y)
 	${Q}sed -i "s/load = <0x0 0x.*>;/load = <0x0 $(CONFIG_KERNEL_ENTRY_HACK_ADDR)>;/g" ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/multi.its
 	${Q}sed -i "s/entry = <0x0 0x.*>;/entry = <0x0 $(CONFIG_KERNEL_ENTRY_HACK_ADDR)>;/g" ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/multi.its
 endif
-	$(COMMON_TOOLS_PATH)/prebuild/mkimage -f ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/multi.its -k $(RAMDISK_PATH)/keys -r ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/boot.itb
+	$(COMMON_TOOLS_PATH)/prebuild/mkimage -f ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/multi.its -k $(RAMDISK_KEYS_DIR_ABS) -r ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/boot.itb
 
 ramboot: kernel-dts
 	$(call print_target)
@@ -472,7 +487,7 @@ ifeq ($(CONFIG_KERNEL_ENTRY_HACK),y)
 	${Q}sed -i "s/load = <0x0 0x.*>;/load = <0x0 $(CONFIG_KERNEL_ENTRY_HACK_ADDR)>;/g" ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/multi.its
 	${Q}sed -i "s/entry = <0x0 0x.*>;/entry = <0x0 $(CONFIG_KERNEL_ENTRY_HACK_ADDR)>;/g" ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/multi.its
 endif
-	$(COMMON_TOOLS_PATH)/prebuild/mkimage -f ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/multi.its -k $(RAMDISK_PATH)/keys -r $(OUTPUT_DIR)/ramboot.itb
+	$(COMMON_TOOLS_PATH)/prebuild/mkimage -f ${RAMDISK_PATH}/${RAMDISK_OUTPUT_FOLDER}/multi.its -k $(RAMDISK_KEYS_DIR_ABS) -r $(OUTPUT_DIR)/ramboot.itb
 
 kernel-clean:
 	$(call print_target)
